@@ -3,8 +3,6 @@ import type { ApiError, FieldError } from './types';
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000';
 const API_PREFIX = '/api/v1';
 
-// Tokens are stored by the browser in HttpOnly cookies. JavaScript never sees
-// or stores them. The only secret kept here is the CSRF token, in memory.
 let csrfToken: string | null = null;
 
 export function setCsrfToken(token: string | null) {
@@ -48,6 +46,8 @@ interface RequestOptions {
   body?: unknown;
   /** Do not try a token refresh or call the unauthorized handler on 401. */
   skipRefresh?: boolean;
+  /** Return the whole response body (message, pagination) instead of `data`. */
+  raw?: boolean;
 }
 
 interface Envelope {
@@ -142,7 +142,12 @@ function refreshSession(): Promise<boolean> {
 
 export async function apiRequest<T>(
   path: string,
-  { method = 'GET', body, skipRefresh = false }: RequestOptions = {},
+  {
+    method = 'GET',
+    body,
+    skipRefresh = false,
+    raw = false,
+  }: RequestOptions = {},
 ): Promise<T> {
   let { res, json } = await send(path, method, body);
 
@@ -164,8 +169,8 @@ export async function apiRequest<T>(
     });
   }
 
-  // Unwrap: success responses return `data`
-  return json.data as T;
+  // Unwrap: success responses return `data` unless the whole body is wanted
+  return (raw ? json : json.data) as T;
 }
 
 export const api = {

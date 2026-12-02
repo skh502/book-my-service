@@ -224,7 +224,7 @@ Tables are created by Alembic migrations (see step 4).
 ### Tables
 
 - **users**: `id`, `name`, `email` (unique), `hashed_password`, `role` (`CUSTOMER` or `ADMIN`), `is_active`, timestamps.
-- **services**: `id`, `name`, `description`, `category`, `price` (>= 0), `duration_minutes` (> 0), `is_active` (availability flag), timestamps.
+- **services**: `id`, `name` (unique, ignoring case), `description`, `category`, `price` (> 0), `duration_minutes` (> 0), `is_active` (availability flag), timestamps.
 - **bookings**: `id`, `user_id`, `service_id`, `scheduled_at`, `status` (`PENDING`, `CONFIRMED`, `IN_PROGRESS`, `COMPLETED`, `CANCELLED`), `notes`, `total_price` (service price copied at booking time), timestamps.
 
 One user has many bookings, and one service has many bookings. Foreign keys use `ON DELETE RESTRICT`, so a user or service with bookings cannot be deleted. Deactivate services with `is_active = false` instead.
@@ -233,7 +233,7 @@ One user has many bookings, and one service has many bookings. Foreign keys use 
 
 JWT bearer auth with two roles: `CUSTOMER` and `ADMIN`. Registration always creates a `CUSTOMER`.
 
-### Seed demo users
+### Seed demo data
 
 From `backend/` (after `alembic upgrade head`):
 
@@ -241,10 +241,18 @@ From `backend/` (after `alembic upgrade head`):
 python -m scripts.seed   # or: make seed
 ```
 
-| Role     | Email                  | Password        |
-| -------- | ---------------------- | --------------- |
-| Admin    | `admin@example.com`    | `Admin@1234`    |
-| Customer | `customer@example.com` | `Customer@1234` |
+This creates demo users, services and bookings. It is safe to run again: existing users and services are matched by email and name, and a customer who already has bookings is skipped. Re-running also **resets the demo accounts' passwords** to the values below (only the emails in the table are touched).
+
+| Role     | Name          | Email                  | Password        |
+| -------- | ------------- | ---------------------- | --------------- |
+| Admin    | Admin User    | `admin@example.com`    | `admin@1234`    |
+| Customer | Demo Customer | `customer@example.com` | `customer@1234` |
+| Customer | Sita Sharma   | `sita@example.com`     | `customer@1234` |
+| Customer | Ram Thapa     | `ram@example.com`      | `customer@1234` |
+| Customer | Maya Gurung   | `maya@example.com`     | `customer@1234` |
+
+- **Services (12):** Home Cleaning, Sofa & Carpet Cleaning, AC Repair, Laptop Repair, Plumbing, Electrician, Wall Painting, Pest Control, Salon at Home, Car Wash, Garden Maintenance, and the inactive Water Tank Cleaning (hidden from customers).
+- **Bookings (11):** spread over the four customers and over all statuses, in the past and future. They cover 10 of the 12 services, so those services can be deactivated but **not** deleted permanently (`409 SERVICE_HAS_BOOKINGS`), which keeps booking history safe. Sofa & Carpet Cleaning and Garden Maintenance have no bookings, so they can be deleted permanently.
 
 These are demo credentials only. Do not use them in production.
 
@@ -310,8 +318,63 @@ The tests run against `DATABASE_URL` and **drop and recreate all tables**, so po
 pytest
 ```
 
-The test database must differ from `DATABASE_URL`. Tables are created and dropped by the test run.
+The test database must differ from `DATABASE_URL`. Tables are created and dropped by the test run. To keep your dev data safe, point one run at a separate database without editing `.env`:
+
+```bash
+DATABASE_URL=postgresql+psycopg://user:password@localhost:5432/book-my-service-test pytest
+```
 
 ### Frontend routes
 
 `/login`, `/register`, `/dashboard` (customer), `/admin` (admin, everything under `/admin/*` is admin-only). Logged-out users are sent to `/login`; a customer opening an admin page is sent to `/dashboard`.
+
+## Services
+
+Services are what customers book. Admins manage the catalog; customers browse the active ones. All endpoints need a logged-in user (`401` otherwise) and use the common response format. Run `alembic upgrade head` to apply the services migration (price must be above 0, category is required, indexes on `is_active`, `category` and `name`, unique name ignoring case).
+
+### Endpoints
+
+| Method | Path                          | Who      | Description                                                                                                          |
+| ------ | ----------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/api/v1/services`            | admin    | Create a service. `201`, `403`, `422`, or `409 SERVICE_ALREADY_EXISTS`                                               |
+| GET    | `/api/v1/services`            | any user | Paginated list with search, filters and sorting. Customers only get active services                                  |
+| GET    | `/api/v1/services/categories` | any user | Distinct categories for filter dropdowns (active services only; admins also get categories of inactive services)     |
+| GET    | `/api/v1/services/{id}`       | any user | One service. `404 SERVICE_NOT_FOUND`, also for an inactive service when the caller is a customer                     |
+| PATCH  | `/api/v1/services/{id}`       | admin    | Partial update. At least one field is required. `404`, `422`, or `409 SERVICE_ALREADY_EXISTS`                        |
+| DELETE | `/api/v1/services/{id}`       | admin    | Deactivates (`is_active = false`), safe to repeat. `?permanent=true` deletes for good, or `409 SERVICE_HAS_BOOKINGS` |
+
+Request body for create (all fields optional for `PATCH`, only `description` may be `null`):
+
+```json
+{
+  "name": "Home Cleaning",
+  "description": "Full home cleaning service",
+  "category": "Cleaning",
+  "price": 1500.0,
+  "duration_minutes": 120,
+  "is_active": true
+}
+```
+
+`price` is a `Decimal` in Python (max 2 decimal places) and always a JSON number in responses.
+
+### List query parameters
+
+| Param                    | Description                                                                              |
+| ------------------------ | ---------------------------------------------------------------------------------------- |
+| `page`                   | Default `1`, minimum `1`. A page past the last one returns an empty list                 |
+| `limit`                  | Default `10`, maximum `100`                                                              |
+| `search`                 | Case-insensitive match on name and description                                           |
+| `category`               | Exact match, case-insensitive                                                            |
+| `min_price`, `max_price` | Price range. `min_price` above `max_price` gives `422`                                   |
+| `is_active`              | Admin only (`true` or `false`). Ignored for customers, who always get active services    |
+| `sort_by`                | `name`, `price`, `duration_minutes` or `created_at` (default). Anything else gives `422` |
+| `sort_order`             | `asc` or `desc` (default)                                                                |
+
+The filtered query is built in one place (`build_list_query` in `app/services/service.py`), so a cache can wrap it later.
+
+### Frontend routes
+
+- `/services` (any logged-in user): searchable, filterable, paginated grid. Filters and the page live in the URL, so refresh and the back button work.
+- `/services/{id}`: service details with a "Book now" link to `/bookings/new?serviceId={id}` (the booking page comes in a later step).
+- `/admin/services` (admin): table with search, category and status filters, create and edit form, activate or deactivate, and delete (deactivate by default, permanent delete fails with the API message if the service has bookings).
