@@ -1,4 +1,4 @@
-.PHONY: dev start format lint lint-fix check db-revision db-upgrade db-downgrade db-current db-history
+.PHONY: seed test dev start format lint lint-fix check db-revision db-upgrade db-downgrade db-current db-history
 
 dev:
 	uvicorn app.main:app --reload
@@ -33,3 +33,9 @@ db-current:
 
 db-history:
 	alembic history
+
+seed:
+	python -m scripts.seed
+
+test:
+	pytest
