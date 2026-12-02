@@ -1,14 +1,10 @@
+.PHONY: dev start format lint lint-fix check db-revision db-upgrade db-downgrade db-current db-history
 
-.PHONY: format lint lint-fix check
-
-
-# start server
 dev:
 	uvicorn app.main:app --reload
 
 start:
 	uvicorn app.main:app --host 0.0.0.0 --port 8000
-
 
 format:
 	ruff format .
@@ -22,3 +18,18 @@ lint-fix:
 check:
 	ruff format --check .
 	ruff check .
+
+db-revision:
+	alembic revision --autogenerate -m "$(MSG)"
+
+db-upgrade:
+	alembic upgrade head
+
+db-downgrade:
+	alembic downgrade -1
+
+db-current:
+	alembic current
+
+db-history:
+	alembic history
