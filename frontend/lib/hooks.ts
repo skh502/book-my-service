@@ -161,3 +161,89 @@ export function useBookingList(queryString: string) {
     replaceItem,
   };
 }
+
+/**
+ * Load any paginated list for an API query string.
+ * Keeps showing the previous page while the next one loads.
+ */
+export function usePagedList<T extends { id: number }>(
+  fetcher: (queryString: string) => Promise<PaginatedResponse<T>>,
+  queryString: string,
+) {
+  const [reloads, setReloads] = useState(0);
+  const key = `${queryString}#${reloads}`;
+  const [result, setResult] = useState<Result<PaginatedResponse<T>>>({
+    key: '',
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    fetcher(queryString)
+      .then((data) => {
+        if (!cancelled) setResult({ key, data });
+      })
+      .catch((err) => {
+        if (!cancelled) setResult({ key, error: errorMessage(err) });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [fetcher, queryString, key]);
+
+  const current = result.key === key;
+  const reload = useCallback(() => setReloads((n) => n + 1), []);
+
+  /** Swap one row in place, for an instant update after a change. */
+  const replaceItem = useCallback((item: T) => {
+    setResult((prev) =>
+      prev.data
+        ? {
+            ...prev,
+            data: {
+              ...prev.data,
+              data: prev.data.data.map((i) => (i.id === item.id ? item : i)),
+            },
+          }
+        : prev,
+    );
+  }, []);
+
+  return {
+    page: result.data,
+    // An error only counts for the request that failed
+    error: current ? result.error : undefined,
+    loading: !current,
+    reload,
+    replaceItem,
+  };
+}
+
+/** Load one thing once, with a way to try again. `fetcher` must be a stable function. */
+export function useFetch<T>(fetcher: () => Promise<T>) {
+  const [reloads, setReloads] = useState(0);
+  const [result, setResult] = useState<Result<T>>({ key: '' });
+  const key = String(reloads);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetcher()
+      .then((data) => {
+        if (!cancelled) setResult({ key, data });
+      })
+      .catch((err) => {
+        if (!cancelled) setResult({ key, error: errorMessage(err) });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [fetcher, key]);
+
+  const reload = useCallback(() => setReloads((n) => n + 1), []);
+  const current = result.key === key;
+  return {
+    data: result.data,
+    error: current ? result.error : undefined,
+    loading: !current,
+    reload,
+  };
+}

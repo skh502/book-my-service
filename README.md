@@ -451,3 +451,55 @@ Bookings for different services never block each other. Back-to-back bookings (o
 - `/bookings` (customers only): your bookings as cards on phones and a table on larger screens, with status, date range and sort filters (kept in the URL), a details view, and cancel with an optional reason.
 
 Admins who open either page are sent to the admin dashboard.
+
+## Admin
+
+Admins oversee all bookings, move them through their lifecycle, browse users and see a dashboard. Log in with the demo admin from the seed data: `admin@example.com` / `admin@1234` (see [Seed demo data](#seed-demo-data); demo credentials only, never use them in production). Run `alembic upgrade head` to add the list indexes (`bookings.scheduled_at`, `bookings.created_at`, `users.role`).
+
+Every admin route lives under one router, `/api/v1/admin`, with the `get_current_admin` check on the router itself, so a new admin route cannot be added without it. No token gives `401`, a customer token gives `403`.
+
+### Endpoints
+
+| Method | Path                                 | Description                                                                                           |
+| ------ | ------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| GET    | `/api/v1/admin/bookings`             | All bookings from all customers, paginated, with filters, search and sorting                          |
+| GET    | `/api/v1/admin/bookings/{id}`        | Any booking with the customer's details. `404 BOOKING_NOT_FOUND`                                      |
+| PATCH  | `/api/v1/admin/bookings/{id}/status` | Change the status. Body `{ "status": "CONFIRMED", "reason": "..." }`. `409 INVALID_STATUS_TRANSITION` |
+| GET    | `/api/v1/admin/users`                | All users, read only, with `bookings_count`. Never includes password data                             |
+| GET    | `/api/v1/admin/dashboard`            | Totals, revenue and the 5 latest bookings                                                             |
+
+Each booking has `customer` (`id`, `name`, `email`), the nested `service`, and `allowed_next_statuses`: the statuses it can move to right now, taken from the status rules (empty for `COMPLETED` and `CANCELLED`). The frontend shows only those actions and does not copy the rules.
+
+### Booking list query parameters
+
+| Param                   | Description                                                                                                      |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `page`, `limit`         | Default `1` and `10`, `limit` maximum `100`. A page past the last one returns an empty list                      |
+| `status`                | One booking status. Anything else gives `422`                                                                    |
+| `from_date`, `to_date`  | Filter on `scheduled_at`, both inclusive, handled like in "My bookings". `from_date` after `to_date` gives `422` |
+| `service_id`, `user_id` | Only bookings of this service or customer                                                                        |
+| `search`                | Case-insensitive match on the customer's name or email                                                           |
+| `sort_by`               | `scheduled_at`, `created_at` (default), `total_price` or `status`. Anything else gives `422`                     |
+| `sort_order`            | `asc` or `desc` (default)                                                                                        |
+
+### Changing a booking's status
+
+The change goes through `change_status` from `app/services/status_rules.py`, the same rules customers use (see [Status rules](#status-rules)). Nothing here repeats them. An admin can cancel a `PENDING` or `CONFIRMED` booking without the customer cancellation window. Cancelling stores `cancelled_at` and the optional `reason`, and frees the slot. Completed and cancelled bookings are final.
+
+Two admins changing the same booking at once cannot corrupt it: the update locks the booking row (`SELECT ... FOR UPDATE`), reads the status as it is at that moment, then validates the change. The second admin gets `409 INVALID_STATUS_TRANSITION`.
+
+### Users list query parameters
+
+`page`, `limit`, `search` (name or email), `role` (`CUSTOMER` or `ADMIN`), `is_active` (`true` or `false`), `sort_by` (`created_at` default, `name` or `email`) and `sort_order`. `bookings_count` comes from one subquery, not one query per user.
+
+### Dashboard
+
+One object: `bookings` (`total` and `by_status`, with `0` for statuses that have no bookings), `services` (`total`, `active`, `inactive`), `users.customers`, `revenue` (sum of the stored `total_price` of `COMPLETED` bookings, `0` when none) and `recent_bookings`. It uses a few grouped queries, so the number of queries stays the same however much data there is.
+
+### Frontend routes
+
+Everything under `/admin` is admin-only (customers are sent to `/dashboard`). The navbar shows Dashboard, Services and Bookings to admins only.
+
+- `/admin`: stat cards, recent bookings (each opens that booking in the management page), recent customers, and quick links.
+- `/admin/bookings`: table on large screens and cards on small ones, with status, date range, search and sort filters kept in the URL. Open a booking for full details, then use the action buttons (Confirm, Start, Complete, Cancel) after a confirm dialog. Cancel asks for an optional reason. If someone changed the booking first (`409`), the message is shown and the booking is reloaded.
+- `/admin/services`: manage the service catalog (see [Services](#services)).

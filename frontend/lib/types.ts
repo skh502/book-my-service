@@ -133,3 +133,35 @@ export interface BookingQuery {
   sort_by: BookingSortBy;
   sort_order: SortOrder;
 }
+
+/** The customer shown on an admin booking. */
+export interface BookingCustomer {
+  id: number;
+  name: string;
+  email: string;
+}
+
+export interface AdminBooking extends Booking {
+  customer: BookingCustomer;
+  /** The statuses this booking can move to now. The backend decides, not the UI. */
+  allowed_next_statuses: BookingStatus[];
+}
+
+export interface UserAdmin {
+  id: number;
+  name: string;
+  email: string;
+  role: Role;
+  is_active: boolean;
+  created_at: string;
+  bookings_count: number;
+}
+
+export interface DashboardStats {
+  bookings: { total: number; by_status: Record<BookingStatus, number> };
+  services: { total: number; active: number; inactive: number };
+  users: { customers: number };
+  /** Completed bookings only */
+  revenue: number;
+  recent_bookings: AdminBooking[];
+}
