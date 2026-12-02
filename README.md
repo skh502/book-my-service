@@ -225,7 +225,7 @@ Tables are created by Alembic migrations (see step 4).
 
 - **users**: `id`, `name`, `email` (unique), `hashed_password`, `role` (`CUSTOMER` or `ADMIN`), `is_active`, timestamps.
 - **services**: `id`, `name` (unique, ignoring case), `description`, `category`, `price` (> 0), `duration_minutes` (> 0), `is_active` (availability flag), timestamps.
-- **bookings**: `id`, `user_id`, `service_id`, `scheduled_at`, `status` (`PENDING`, `CONFIRMED`, `IN_PROGRESS`, `COMPLETED`, `CANCELLED`), `notes`, `total_price` (service price copied at booking time), timestamps.
+- **bookings**: `id`, `user_id`, `service_id`, `scheduled_at`, `status` (`PENDING`, `CONFIRMED`, `IN_PROGRESS`, `COMPLETED`, `CANCELLED`), `address`, `contact_phone`, `notes`, `total_price` (service price copied at booking time), `cancelled_at`, `cancellation_reason`, timestamps.
 
 One user has many bookings, and one service has many bookings. Foreign keys use `ON DELETE RESTRICT`, so a user or service with bookings cannot be deleted. Deactivate services with `is_active = false` instead.
 
@@ -252,7 +252,7 @@ This creates demo users, services and bookings. It is safe to run again: existin
 | Customer | Maya Gurung   | `maya@example.com`     | `customer@1234` |
 
 - **Services (12):** Home Cleaning, Sofa & Carpet Cleaning, AC Repair, Laptop Repair, Plumbing, Electrician, Wall Painting, Pest Control, Salon at Home, Car Wash, Garden Maintenance, and the inactive Water Tank Cleaning (hidden from customers).
-- **Bookings (11):** spread over the four customers and over all statuses, in the past and future. They cover 10 of the 12 services, so those services can be deactivated but **not** deleted permanently (`409 SERVICE_HAS_BOOKINGS`), which keeps booking history safe. Sofa & Carpet Cleaning and Garden Maintenance have no bookings, so they can be deleted permanently.
+- **Bookings (11):** spread over the four customers and over all statuses, in the past and future, each with an address and phone. They cover 10 of the 12 services, so those services can be deactivated but **not** deleted permanently (`409 SERVICE_HAS_BOOKINGS`), which keeps booking history safe. Sofa & Carpet Cleaning and Garden Maintenance have no bookings, so they can be deleted permanently.
 
 These are demo credentials only. Do not use them in production.
 
@@ -308,7 +308,7 @@ Error codes are UPPER_SNAKE_CASE (`INVALID_CREDENTIALS`, `TOKEN_EXPIRED`, `FORBI
 
 ### Environment variables (backend)
 
-`SECRET_KEY`, `ALGORITHM` (default `HS256`), `ACCESS_TOKEN_EXPIRE_MINUTES` (default `15`), `REFRESH_TOKEN_EXPIRE_DAYS` (default `7`), `COOKIE_SECURE` (default `false`), `COOKIE_SAMESITE` (default `lax`), `COOKIE_DOMAIN`, `LOG_LEVEL`, `DATABASE_URL`.
+`SECRET_KEY`, `ALGORITHM` (default `HS256`), `BOOKING_CANCEL_CUTOFF_HOURS` (default `2`), `ACCESS_TOKEN_EXPIRE_MINUTES` (default `15`), `REFRESH_TOKEN_EXPIRE_DAYS` (default `7`), `COOKIE_SECURE` (default `false`), `COOKIE_SAMESITE` (default `lax`), `COOKIE_DOMAIN`, `LOG_LEVEL`, `DATABASE_URL`.
 
 ### Tests
 
@@ -376,5 +376,78 @@ The filtered query is built in one place (`build_list_query` in `app/services/se
 ### Frontend routes
 
 - `/services` (any logged-in user): searchable, filterable, paginated grid. Filters and the page live in the URL, so refresh and the back button work.
-- `/services/{id}`: service details with a "Book now" link to `/bookings/new?serviceId={id}` (the booking page comes in a later step).
+- `/services/{id}`: service details with a "Book now" link to `/bookings/new?serviceId={id}`.
 - `/admin/services` (admin): table with search, category and status filters, create and edit form, activate or deactivate, and delete (deactivate by default, permanent delete fails with the API message if the service has bookings).
+
+## Bookings
+
+A booking is a customer's request for a service at a chosen date and time. It starts as `PENDING` and moves through fixed statuses. Customers create, view and cancel their own bookings. The admin list and status updates come in a later step and will reuse the status rules below. Run `alembic upgrade head` to apply the bookings migration (address, phone, cancellation fields, indexes and the slot-uniqueness index). Existing bookings get the placeholder address `Address not provided`.
+
+### Endpoints
+
+All need a logged-in user (`401` otherwise) and use the common response format.
+
+| Method | Path                           | Who      | Description                                                                                                                        |
+| ------ | ------------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/api/v1/bookings`             | customer | Create a booking. `201`, `403` for admins, `404 SERVICE_NOT_FOUND`, `409 SLOT_ALREADY_BOOKED`, `422` (`BOOKING_TIME_IN_PAST`, ...) |
+| GET    | `/api/v1/bookings/my`          | customer | Your own bookings, paginated, with filters and sorting. Each booking includes a short `service` object                             |
+| GET    | `/api/v1/bookings/{id}`        | any user | One booking. Customers only get their own, admins get any. Someone else's booking is `404 BOOKING_NOT_FOUND`, never `403`          |
+| POST   | `/api/v1/bookings/{id}/cancel` | customer | Cancel your own booking. Optional body `{ "reason": "..." }`. `409 BOOKING_NOT_CANCELLABLE` or `409 CANCELLATION_WINDOW_CLOSED`    |
+
+Create body (`status`, `user_id` and `total_price` are never read from it):
+
+```json
+{
+  "service_id": 1,
+  "scheduled_at": "2026-12-10T10:00:00+05:45",
+  "address": "Pokhari Gau, Kathmandu",
+  "contact_phone": "9800000000",
+  "notes": "Please bring cleaning supplies"
+}
+```
+
+- `scheduled_at` must include a timezone (a value without one is `422`) and be in the future. It is stored in UTC.
+- The service must exist and be active. `total_price` is copied from the service price, so later price changes do not touch old bookings.
+- `address` is required (max 255). `contact_phone` is optional (7 to 15 digits, may start with `+`). `notes` is optional (max 1000).
+
+### My bookings query parameters
+
+| Param                  | Description                                                                                                              |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `page`, `limit`        | Default `1` and `10`, `limit` maximum `100`. A page past the last one returns an empty list                              |
+| `status`               | One booking status. Anything else gives `422`                                                                            |
+| `from_date`, `to_date` | Filter on `scheduled_at`, both inclusive, as date-times (no timezone means UTC). `from_date` after `to_date` gives `422` |
+| `sort_by`              | `scheduled_at`, `created_at` (default) or `total_price`. Anything else gives `422`                                       |
+| `sort_order`           | `asc` or `desc` (default)                                                                                                |
+
+### Status rules
+
+Allowed changes are defined once, in `app/services/status_rules.py`. Every status change goes through `change_status`, and no code writes `booking.status` directly.
+
+| From          | Allowed next statuses      |
+| ------------- | -------------------------- |
+| `PENDING`     | `CONFIRMED`, `CANCELLED`   |
+| `CONFIRMED`   | `IN_PROGRESS`, `CANCELLED` |
+| `IN_PROGRESS` | `COMPLETED`                |
+| `COMPLETED`   | none                       |
+| `CANCELLED`   | none                       |
+
+Any other change, including a status to itself, is `409 INVALID_STATUS_TRANSITION` ("Cannot change booking from COMPLETED to PENDING"). Cancelling also sets `cancelled_at`. Completed and cancelled bookings cannot be reopened.
+
+A customer can cancel only their own booking, only while it is `PENDING` or `CONFIRMED`, and only if it starts more than `BOOKING_CANCEL_CUTOFF_HOURS` (default `2`) from now. Cancelling frees the slot.
+
+### Preventing double booking
+
+A booking occupies `scheduled_at` to `scheduled_at + service.duration_minutes`. Two layers keep two customers from getting the same slot, even when requests arrive at the same moment:
+
+1. **Row lock.** Creating a booking runs in one transaction. It locks the service row (`SELECT ... FOR UPDATE`), checks for an overlapping `PENDING`, `CONFIRMED` or `IN_PROGRESS` booking of that service, then inserts. Concurrent requests for the same service wait for each other, so the second one sees the first booking and gets a clean `409 SLOT_ALREADY_BOOKED`.
+2. **Unique index.** A partial unique index on `(service_id, scheduled_at)` where the status is `PENDING`, `CONFIRMED` or `IN_PROGRESS` is the backstop. If it still rejects an insert, the `IntegrityError` is caught and returned as `409 SLOT_ALREADY_BOOKED`, never a 500. A cancelled booking is outside the index, so its slot can be booked again.
+
+Bookings for different services never block each other. Back-to-back bookings (one ends exactly when the next starts) are allowed.
+
+### Frontend routes
+
+- `/bookings/new?serviceId={id}` (customers only): booking form with a service summary, date and time, address, optional phone and notes, and the total price. Date and time are sent with the browser's timezone offset. A taken slot shows the API message and keeps what you typed.
+- `/bookings` (customers only): your bookings as cards on phones and a table on larger screens, with status, date range and sort filters (kept in the URL), a details view, and cancel with an optional reason.
+
+Admins who open either page are sent to the admin dashboard.

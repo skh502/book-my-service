@@ -16,6 +16,7 @@ export function navLinks(user: User) {
       href: admin ? '/admin/services' : '/services',
       label: 'Services',
     },
+    ...(admin ? [] : [{ href: '/bookings', label: 'My Bookings' }]),
     {
       href: admin ? '/admin' : '/dashboard',
       label: admin ? 'Admin Dashboard' : 'My Dashboard',

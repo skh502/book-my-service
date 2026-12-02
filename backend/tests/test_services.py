@@ -458,6 +458,7 @@ def test_permanent_delete_with_bookings_conflicts(
             user_id=admin_user.id,
             service_id=service.id,
             scheduled_at=datetime(2030, 1, 1, 10, 0, tzinfo=UTC),
+            address="Pokhari Gau, Kathmandu",
             total_price=service.price,
         )
     )

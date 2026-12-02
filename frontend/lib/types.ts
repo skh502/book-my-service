@@ -81,3 +81,55 @@ export interface ServiceQuery {
   /** Admin only */
   status: ServiceStatusFilter;
 }
+
+export type BookingStatus =
+  'PENDING' | 'CONFIRMED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+
+/** The short service object nested in a booking. */
+export interface BookingService {
+  id: number;
+  name: string;
+  category: string;
+  price: number;
+  duration_minutes: number;
+}
+
+export interface Booking {
+  id: number;
+  user_id: number;
+  service_id: number;
+  service: BookingService;
+  scheduled_at: string;
+  status: BookingStatus;
+  address: string;
+  contact_phone: string | null;
+  notes: string | null;
+  /** Price copied from the service when the booking was made */
+  total_price: number;
+  cancelled_at: string | null;
+  cancellation_reason: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BookingInput {
+  service_id: number;
+  /** ISO 8601 with a timezone offset */
+  scheduled_at: string;
+  address: string;
+  contact_phone: string | null;
+  notes: string | null;
+}
+
+export type BookingSortBy = 'scheduled_at' | 'created_at' | 'total_price';
+
+/** Filters for "my bookings". Empty string means "not set". Dates are local YYYY-MM-DD. */
+export interface BookingQuery {
+  page: number;
+  limit: number;
+  status: BookingStatus | '';
+  from_date: string;
+  to_date: string;
+  sort_by: BookingSortBy;
+  sort_order: SortOrder;
+}

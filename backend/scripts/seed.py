@@ -130,6 +130,14 @@ DEMO_SERVICES = [
 ]
 
 # customer email, service name, days from now (negative = past), status, notes
+# Where each demo customer lives, and their phone number
+CUSTOMER_CONTACTS = {
+    "customer@example.com": ("Pokhari Gau, Kathmandu", "9800000001"),
+    "sita@example.com": ("Lakeside 6, Pokhara", "9800000002"),
+    "ram@example.com": ("Baneshwor 10, Kathmandu", "9800000003"),
+    "maya@example.com": ("Kupondole, Lalitpur", "9800000004"),
+}
+
 DEMO_BOOKINGS = [
     (
         "customer@example.com",
@@ -242,17 +250,23 @@ def seed_bookings(
         user, service = users[email], services[service_name]
         if user.id in already_booked:
             continue
-        db.add(
-            Booking(
-                user_id=user.id,
-                service_id=service.id,
-                scheduled_at=(now + timedelta(days=days)).replace(hour=10),
-                status=status,
-                notes=notes,
-                # Price is copied at booking time, so later price edits don't change it
-                total_price=service.price,
-            )
+        scheduled_at = (now + timedelta(days=days)).replace(hour=10)
+        address, phone = CUSTOMER_CONTACTS[email]
+        booking = Booking(
+            user_id=user.id,
+            service_id=service.id,
+            scheduled_at=scheduled_at,
+            status=status,
+            address=address,
+            contact_phone=phone,
+            notes=notes,
+            # Price is copied at booking time, so later price edits don't change it
+            total_price=service.price,
         )
+        if status == BookingStatus.CANCELLED:
+            booking.cancelled_at = scheduled_at - timedelta(days=1)
+            booking.cancellation_reason = "Plans changed"
+        db.add(booking)
         print(f"created booking: {email} -> {service_name} ({status.value})")
 
 
