@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { ApiRequestError } from '@/lib/api';
+import { listMyBookings } from '@/lib/bookings';
 import { listCategories, listServices } from '@/lib/services';
-import type { PaginatedResponse, Service } from '@/lib/types';
+import type { Booking, PaginatedResponse, Service } from '@/lib/types';
 
 export function useDebouncedValue<T>(value: T, delay = 400): T {
   const [debounced, setDebounced] = useState(value);
@@ -104,4 +105,59 @@ export function useCategories(refreshKey = 0) {
     };
   }, [refreshKey]);
   return categories;
+}
+
+/**
+ * Load the customer's bookings for an API query string.
+ * Keeps showing the previous page while the next one loads.
+ */
+export function useBookingList(queryString: string) {
+  const [reloads, setReloads] = useState(0);
+  const key = `${queryString}#${reloads}`;
+  const [result, setResult] = useState<Result<PaginatedResponse<Booking>>>({
+    key: '',
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    listMyBookings(queryString)
+      .then((data) => {
+        if (!cancelled) setResult({ key, data });
+      })
+      .catch((err) => {
+        if (!cancelled) setResult({ key, error: errorMessage(err) });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [queryString, key]);
+
+  const current = result.key === key;
+  const reload = useCallback(() => setReloads((n) => n + 1), []);
+
+  /** Swap one row in place, for an instant update after a cancel. */
+  const replaceItem = useCallback((booking: Booking) => {
+    setResult((prev) =>
+      prev.data
+        ? {
+            ...prev,
+            data: {
+              ...prev.data,
+              data: prev.data.data.map((b) =>
+                b.id === booking.id ? booking : b,
+              ),
+            },
+          }
+        : prev,
+    );
+  }, []);
+
+  return {
+    page: result.data,
+    // An error only counts for the request that failed
+    error: current ? result.error : undefined,
+    loading: !current,
+    reload,
+    replaceItem,
+  };
 }
