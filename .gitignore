@@ -1,0 +1,38 @@
+
+# Environment variables / Secrets
+.env
+.env.*
+!.env.example
+
+# Frontend - Node / Next.js
+node_modules/
+.next/
+out/
+dist/
+build/
+coverage/
+.npm/
+
+# Backend - Python / FastAPI
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
+
+# IDE / Editor
+.idea/
+*.swp
+*.swo
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+/refer-docs

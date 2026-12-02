@@ -1,0 +1,15 @@
+{
+  "name": "book-my-service",
+  "private": true,
+  "scripts": {
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "husky": "^9.1.7",
+    "lint-staged": "^16.2.0"
+  },
+  "lint-staged": {
+    "frontend/**/*.{js,jsx,mjs,cjs,ts,tsx,json,css,md}": "frontend/node_modules/.bin/prettier --write --ignore-unknown --ignore-path frontend/.prettierignore",
+    "backend/**/*.py": "backend/.venv/bin/ruff format"
+  }
+}
