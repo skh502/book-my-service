@@ -24,6 +24,7 @@ class User(TimestampMixin, Base):
         Enum(UserRole, name="userrole"),
         default=UserRole.CUSTOMER,
         server_default=UserRole.CUSTOMER.value,
+        index=True,
         nullable=False,
     )
     is_active: Mapped[bool] = mapped_column(
