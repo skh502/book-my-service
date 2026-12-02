@@ -16,11 +16,9 @@ ADMIN_PASSWORD = "Admin@1234"
 
 @pytest.fixture(scope="session")
 def engine():
-    url = settings.TEST_DATABASE_URL
+    url = settings.DATABASE_URL
     if not url:
-        pytest.exit("TEST_DATABASE_URL is not set", returncode=2)
-    if url == settings.DATABASE_URL:
-        pytest.exit("TEST_DATABASE_URL must differ from DATABASE_URL", returncode=2)
+        pytest.exit("DATABASE_URL is not set", returncode=2)
     engine = create_engine(url)
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)

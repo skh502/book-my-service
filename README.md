@@ -14,11 +14,11 @@ book-my-service/
 
 Install these first:
 
-| Tool       | Version | Notes                                         |
-| ---------- | ------- | --------------------------------------------- |
-| Git        | any     |                                               |
-| Node.js    | 20+     | includes `npm`                                |
-| Python     | 3.12+   | the backend targets Python 3.12               |
+| Tool       | Version | Notes                                          |
+| ---------- | ------- | ---------------------------------------------- |
+| Git        | any     |                                                |
+| Node.js    | 20+     | includes `npm`                                 |
+| Python     | 3.12+   | the backend targets Python 3.12                |
 | PostgreSQL | 14+     | **required** to run the app and the migrations |
 
 > **You must have a running PostgreSQL database.** The tables are created by Alembic migrations, so `alembic upgrade head` will fail without a database to connect to.
@@ -194,21 +194,21 @@ The app runs at http://localhost:3000.
 
 **Backend** (from `backend/`, venv active)
 
-| Command                          | What it does              |
-| -------------------------------- | ------------------------- |
-| `ruff format .`                  | format code               |
-| `ruff check .`                   | lint                      |
-| `alembic upgrade head`           | apply migrations          |
+| Command                                        | What it does           |
+| ---------------------------------------------- | ---------------------- |
+| `ruff format .`                                | format code            |
+| `ruff check .`                                 | lint                   |
+| `alembic upgrade head`                         | apply migrations       |
 | `alembic revision --autogenerate -m "message"` | create a new migration |
 
 **Frontend** (from `frontend/`)
 
-| Command                | What it does       |
-| ---------------------- | ------------------ |
-| `npm run dev`          | start dev server   |
-| `npm run build`        | production build   |
-| `npm run lint`         | lint               |
-| `npm run format`       | format with Prettier |
+| Command          | What it does         |
+| ---------------- | -------------------- |
+| `npm run dev`    | start dev server     |
+| `npm run build`  | production build     |
+| `npm run lint`   | lint                 |
+| `npm run format` | format with Prettier |
 
 ## Troubleshooting
 
@@ -261,15 +261,15 @@ Tokens live only in cookies, never in `localStorage` and never in a response bod
 
 ### Endpoints
 
-| Method | Path                     | Auth        | Description |
-| ------ | ------------------------ | ----------- | ----------- |
-| POST   | `/api/v1/auth/register`  | none        | Create a customer (`name`, `email`, `password`). `201`, or `409 EMAIL_ALREADY_EXISTS` |
-| POST   | `/api/v1/auth/login`     | none        | Sets the cookies, returns `{ user, csrf_token }`. `401 INVALID_CREDENTIALS` |
-| POST   | `/api/v1/auth/refresh`   | refresh cookie + CSRF | Rotates both tokens. `401 INVALID_REFRESH_TOKEN` / `REFRESH_TOKEN_EXPIRED` / `REFRESH_TOKEN_REUSED` |
-| POST   | `/api/v1/auth/logout`    | CSRF        | Revokes the session, clears cookies |
-| POST   | `/api/v1/auth/logout-all`| cookie + CSRF | Revokes all sessions of the user |
-| GET    | `/api/v1/auth/csrf`      | none        | Returns `{ csrf_token }` |
-| GET    | `/api/v1/auth/me`        | access cookie | Current user profile. `401 INVALID_TOKEN` / `TOKEN_EXPIRED` |
+| Method | Path                      | Auth                  | Description                                                                                         |
+| ------ | ------------------------- | --------------------- | --------------------------------------------------------------------------------------------------- |
+| POST   | `/api/v1/auth/register`   | none                  | Create a customer (`name`, `email`, `password`). `201`, or `409 EMAIL_ALREADY_EXISTS`               |
+| POST   | `/api/v1/auth/login`      | none                  | Sets the cookies, returns `{ user, csrf_token }`. `401 INVALID_CREDENTIALS`                         |
+| POST   | `/api/v1/auth/refresh`    | refresh cookie + CSRF | Rotates both tokens. `401 INVALID_REFRESH_TOKEN` / `REFRESH_TOKEN_EXPIRED` / `REFRESH_TOKEN_REUSED` |
+| POST   | `/api/v1/auth/logout`     | CSRF                  | Revokes the session, clears cookies                                                                 |
+| POST   | `/api/v1/auth/logout-all` | cookie + CSRF         | Revokes all sessions of the user                                                                    |
+| GET    | `/api/v1/auth/csrf`       | none                  | Returns `{ csrf_token }`                                                                            |
+| GET    | `/api/v1/auth/me`         | access cookie         | Current user profile. `401 INVALID_TOKEN` / `TOKEN_EXPIRED`                                         |
 
 Use the `get_current_user`, `require_role(...)` and `get_current_admin` dependencies from `app/core/dependencies.py` to protect routes (`403 FORBIDDEN` on wrong role). `get_current_user` also enforces the CSRF check on unsafe methods. Browser clients must call the API with `credentials: 'include'`. Swagger "Try it out" cannot send the `X-CSRF-Token` header automatically for write endpoints, so use the frontend or curl with a cookie jar for those.
 
@@ -289,7 +289,9 @@ Paginated responses add `page`, `limit`, `total`, `total_pages` next to a list i
   "message": "Validation failed",
   "error": {
     "code": "VALIDATION_ERROR",
-    "details": [{ "field": "email", "message": "value is not a valid email address" }]
+    "details": [
+      { "field": "email", "message": "value is not a valid email address" }
+    ]
   }
 }
 ```
@@ -298,11 +300,11 @@ Error codes are UPPER_SNAKE_CASE (`INVALID_CREDENTIALS`, `TOKEN_EXPIRED`, `FORBI
 
 ### Environment variables (backend)
 
-`SECRET_KEY`, `ALGORITHM` (default `HS256`), `ACCESS_TOKEN_EXPIRE_MINUTES` (default `15`), `REFRESH_TOKEN_EXPIRE_DAYS` (default `7`), `COOKIE_SECURE` (default `false`), `COOKIE_SAMESITE` (default `lax`), `COOKIE_DOMAIN`, `LOG_LEVEL`, `DATABASE_URL`, `TEST_DATABASE_URL`.
+`SECRET_KEY`, `ALGORITHM` (default `HS256`), `ACCESS_TOKEN_EXPIRE_MINUTES` (default `15`), `REFRESH_TOKEN_EXPIRE_DAYS` (default `7`), `COOKIE_SECURE` (default `false`), `COOKIE_SAMESITE` (default `lax`), `COOKIE_DOMAIN`, `LOG_LEVEL`, `DATABASE_URL`.
 
 ### Tests
 
-Create a separate empty database for tests, set `TEST_DATABASE_URL` in `backend/.env`, then from `backend/`:
+The tests run against `DATABASE_URL` and **drop and recreate all tables**, so point it at a throwaway database, not one with data you want to keep. Then from `backend/`:
 
 ```bash
 pytest

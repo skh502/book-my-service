@@ -11,7 +11,6 @@ class Settings(BaseSettings):
     LOG_LEVEL: str = "INFO"
 
     DATABASE_URL: str = ""
-    TEST_DATABASE_URL: str = ""
     CLIENT_URLS: Annotated[list[str], NoDecode] = []
 
     SECRET_KEY: str = ""
