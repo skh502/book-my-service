@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
@@ -9,19 +10,32 @@ import { useAuth } from '@/context/AuthContext';
 import { useToggle } from '@/lib/hooks';
 import type { User } from '@/lib/types';
 
-export function navLinks(user: User) {
-  const admin = user.role === 'ADMIN';
+export interface NavLink {
+  href: string;
+  label: string;
+  /** Only the exact path counts (for /admin, which is the parent of other pages). */
+  exact?: boolean;
+}
+
+export function navLinks(user: User): NavLink[] {
+  if (user.role === 'ADMIN') {
+    return [
+      { href: '/admin', label: 'Dashboard', exact: true },
+      { href: '/admin/services', label: 'Services' },
+      { href: '/admin/bookings', label: 'Bookings' },
+    ];
+  }
   return [
-    {
-      href: admin ? '/admin/services' : '/services',
-      label: 'Services',
-    },
-    ...(admin ? [] : [{ href: '/bookings', label: 'My Bookings' }]),
-    {
-      href: admin ? '/admin' : '/dashboard',
-      label: admin ? 'Admin Dashboard' : 'My Dashboard',
-    },
+    { href: '/services', label: 'Services' },
+    { href: '/bookings', label: 'My Bookings' },
+    { href: '/dashboard', label: 'My Dashboard' },
   ];
+}
+
+/** True when the current page is this link's section, e.g. /services/5 for /services. */
+export function isActiveLink(pathname: string, link: NavLink): boolean {
+  if (pathname === link.href) return true;
+  return !link.exact && pathname.startsWith(`${link.href}/`);
 }
 
 function UserIcon() {
@@ -67,6 +81,7 @@ function Chevron({ open }: { open: boolean }) {
  */
 export default function UserMenu({ user }: { user: User }) {
   const { logout } = useAuth();
+  const pathname = usePathname();
   const {
     isOpen: menuOpen,
     close: closeMenu,
@@ -146,7 +161,12 @@ export default function UserMenu({ user }: { user: User }) {
                 href={link.href}
                 role="menuitem"
                 onClick={closeMenu}
-                className="block rounded-md px-3 py-2 hover:bg-surface-hover"
+                aria-current={isActiveLink(pathname, link) ? 'page' : undefined}
+                className={`block rounded-md px-3 py-2 hover:bg-surface-hover ${
+                  isActiveLink(pathname, link)
+                    ? 'bg-surface-hover font-semibold'
+                    : ''
+                }`}
               >
                 {link.label}
               </Link>

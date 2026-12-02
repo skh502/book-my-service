@@ -1,12 +1,14 @@
 'use client';
 
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 
-import UserMenu, { navLinks } from '@/components/UserMenu';
+import UserMenu, { isActiveLink, navLinks } from '@/components/UserMenu';
 import { useAuth } from '@/context/AuthContext';
 
 export default function Navbar() {
   const { user, loading } = useAuth();
+  const pathname = usePathname();
 
   return (
     <header className="border-b border-border bg-surface">
@@ -23,7 +25,14 @@ export default function Navbar() {
                   <Link
                     key={link.href}
                     href={link.href}
-                    className="hover:underline"
+                    aria-current={
+                      isActiveLink(pathname, link) ? 'page' : undefined
+                    }
+                    className={`underline-offset-8 decoration-2 decoration-accent hover:underline ${
+                      isActiveLink(pathname, link)
+                        ? 'font-semibold underline'
+                        : ''
+                    }`}
                   >
                     {link.label}
                   </Link>

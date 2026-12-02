@@ -30,7 +30,7 @@ router = APIRouter(prefix="/bookings", tags=["Bookings"], responses=ERROR_RESPON
 require_customer = require_role(UserRole.CUSTOMER)
 
 
-def _utc(value: datetime | None) -> datetime | None:
+def as_utc(value: datetime | None) -> datetime | None:
     # A value without a timezone is read as UTC
     if value is not None and value.tzinfo is None:
         return value.replace(tzinfo=UTC)
@@ -48,7 +48,7 @@ def get_filters(
     sort_by: BookingSortBy = "created_at",
     sort_order: SortOrder = "desc",
 ) -> BookingFilters:
-    from_date, to_date = _utc(from_date), _utc(to_date)
+    from_date, to_date = as_utc(from_date), as_utc(to_date)
     if from_date is not None and to_date is not None and from_date > to_date:
         raise AppError(
             422,

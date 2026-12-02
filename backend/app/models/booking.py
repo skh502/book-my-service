@@ -31,6 +31,7 @@ class Booking(TimestampMixin, Base):
         CheckConstraint(
             "total_price >= 0", name="ck_bookings_total_price_non_negative"
         ),
+        Index("ix_bookings_created_at", "created_at"),
         Index("ix_bookings_user_id_status", "user_id", "status"),
         Index("ix_bookings_service_id_scheduled_at", "service_id", "scheduled_at"),
         # Hard guarantee against double booking: only one live booking per
@@ -52,7 +53,7 @@ class Booking(TimestampMixin, Base):
         ForeignKey("services.id", ondelete="RESTRICT"), index=True, nullable=False
     )
     scheduled_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False
+        DateTime(timezone=True), index=True, nullable=False
     )
     status: Mapped[BookingStatus] = mapped_column(
         Enum(BookingStatus, name="bookingstatus"),
