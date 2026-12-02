@@ -2,37 +2,34 @@
 
 import Link from 'next/link';
 
+import UserMenu, { navLinks } from '@/components/UserMenu';
 import { useAuth } from '@/context/AuthContext';
 
 export default function Navbar() {
-  const { user, loading, logout } = useAuth();
+  const { user, loading } = useAuth();
 
   return (
     <header className="border-b border-border bg-surface">
-      <nav className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 py-3">
-        <Link href="/" className="font-semibold">
+      <nav className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
+        <Link href="/" className="truncate font-semibold">
           Book My Service
         </Link>
-        <div className="flex items-center gap-4 text-base">
+        <div className="flex items-center gap-3 text-base md:gap-5">
           {loading ? null : user ? (
             <>
-              {user.role === 'ADMIN' ? (
-                <Link href="/admin" className="hover:underline">
-                  Admin Dashboard
-                </Link>
-              ) : (
-                <Link href="/dashboard" className="hover:underline">
-                  My Dashboard
-                </Link>
-              )}
-              <span className="hidden text-muted sm:inline">{user.name}</span>
-              <button
-                type="button"
-                onClick={logout}
-                className="rounded-md border border-border px-3 py-1 hover:bg-surface-hover"
-              >
-                Logout
-              </button>
+              {/* From md up the page links sit in the bar; below that they move into the menu */}
+              <div className="hidden items-center gap-5 md:flex">
+                {navLinks(user).map((link) => (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    className="hover:underline"
+                  >
+                    {link.label}
+                  </Link>
+                ))}
+              </div>
+              <UserMenu user={user} />
             </>
           ) : (
             <>

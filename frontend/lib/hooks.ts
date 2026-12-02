@@ -1,0 +1,107 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+
+import { ApiRequestError } from '@/lib/api';
+import { listCategories, listServices } from '@/lib/services';
+import type { PaginatedResponse, Service } from '@/lib/types';
+
+export function useDebouncedValue<T>(value: T, delay = 400): T {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(value), delay);
+    return () => clearTimeout(timer);
+  }, [value, delay]);
+  return debounced;
+}
+
+/** Open/closed state for menus, dialogs and similar. The functions are stable. */
+export function useToggle(initial = false) {
+  const [isOpen, setIsOpen] = useState(initial);
+  const open = useCallback(() => setIsOpen(true), []);
+  const close = useCallback(() => setIsOpen(false), []);
+  const toggle = useCallback(() => setIsOpen((value) => !value), []);
+  return { isOpen, open, close, toggle };
+}
+
+export function errorMessage(err: unknown): string {
+  return err instanceof ApiRequestError ? err.message : 'Something went wrong';
+}
+
+interface Result<T> {
+  key: string;
+  data?: T;
+  error?: string;
+}
+
+/**
+ * Load the service list for an API query string.
+ * Keeps showing the previous page while the next one loads.
+ */
+export function useServiceList(queryString: string) {
+  const [reloads, setReloads] = useState(0);
+  const key = `${queryString}#${reloads}`;
+  const [result, setResult] = useState<Result<PaginatedResponse<Service>>>({
+    key: '',
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    listServices(queryString)
+      .then((data) => {
+        if (!cancelled) setResult({ key, data });
+      })
+      .catch((err) => {
+        if (!cancelled) setResult({ key, error: errorMessage(err) });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [queryString, key]);
+
+  const current = result.key === key;
+  const reload = useCallback(() => setReloads((n) => n + 1), []);
+
+  /** Swap one row in place, for an instant update after an edit. */
+  const replaceItem = useCallback((service: Service) => {
+    setResult((prev) =>
+      prev.data
+        ? {
+            ...prev,
+            data: {
+              ...prev.data,
+              data: prev.data.data.map((s) =>
+                s.id === service.id ? service : s,
+              ),
+            },
+          }
+        : prev,
+    );
+  }, []);
+
+  return {
+    page: result.data,
+    // An error only counts for the request that failed
+    error: current ? result.error : undefined,
+    loading: !current,
+    reload,
+    replaceItem,
+  };
+}
+
+/** Category names for the filter dropdowns. Fails quietly (empty list). */
+export function useCategories(refreshKey = 0) {
+  const [categories, setCategories] = useState<string[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    listCategories()
+      .then((list) => {
+        if (!cancelled) setCategories(list);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshKey]);
+  return categories;
+}
