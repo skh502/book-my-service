@@ -26,7 +26,7 @@ Install these first:
 ## 1. Clone the repository
 
 ```bash
-git clone <your-repo-url> book-my-service
+git clone https://github.com/skh502/book-my-service.git
 cd book-my-service
 ```
 
@@ -47,9 +47,9 @@ This installs Husky and lint-staged and activates the Git pre-commit hook. On ev
 
 ## 3. Set up the database
 
-Create an empty PostgreSQL database and note its username, password, host and port.
+Create an empty PostgreSQL database named `book_my_service` and note your Postgres username, password, host and port.
 
-**Option A: Postgres installed locally**
+Install and start PostgreSQL:
 
 ```bash
 # macOS (Homebrew)
@@ -63,7 +63,7 @@ sudo systemctl start postgresql
 # Windows: install from https://www.postgresql.org/download/windows/
 ```
 
-Then create the database:
+Then create the database (it must be named `book_my_service`, or change the name in `DATABASE_URL` later):
 
 ```bash
 # macOS / Linux
@@ -73,13 +73,7 @@ psql -U postgres -c "CREATE DATABASE book_my_service;"
 
 On Windows, run the same `psql` command from "SQL Shell (psql)" or PowerShell.
 
-**Option B: Docker**
-
-```bash
-docker run --name bms-postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=book_my_service -p 5432:5432 -d postgres:16
-```
-
-With either option, the connection URL looks like this (this is the Docker example):
+The connection URL then looks like this (change the username and password to yours):
 
 ```
 postgresql+psycopg://postgres:postgres@localhost:5432/book_my_service
@@ -152,6 +146,14 @@ alembic upgrade head
 ```
 
 This creates the `users`, `services`, `bookings` and `refresh_tokens` tables. Run it again after pulling new migrations. To undo the last migration, run `alembic downgrade -1`.
+
+### Seed demo data (optional but recommended)
+
+Creates the demo admin and customer accounts, services and bookings (see the credentials table under "Seed demo data" below):
+
+```bash
+python -m scripts.seed
+```
 
 ### Run the backend
 
@@ -498,8 +500,9 @@ One object: `bookings` (`total` and `by_status`, with `0` for statuses that have
 
 ### Frontend routes
 
-Everything under `/admin` is admin-only (customers are sent to `/dashboard`). The navbar shows Dashboard, Services and Bookings to admins only.
+Everything under `/admin` is admin-only (customers are sent to `/dashboard`). The navbar shows Dashboard, Services, Bookings and Users to admins only.
 
 - `/admin`: stat cards, recent bookings (each opens that booking in the management page), recent customers, and quick links.
 - `/admin/bookings`: table on large screens and cards on small ones, with status, date range, search and sort filters kept in the URL. Open a booking for full details, then use the action buttons (Confirm, Start, Complete, Cancel) after a confirm dialog. Cancel asks for an optional reason. If someone changed the booking first (`409`), the message is shown and the booking is reloaded.
 - `/admin/services`: manage the service catalog (see [Services](#services)).
+- `/admin/users`: read-only list of users with search, role, status and sort filters, and paging.
