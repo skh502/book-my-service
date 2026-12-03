@@ -314,6 +314,8 @@ Error codes are UPPER_SNAKE_CASE (`INVALID_CREDENTIALS`, `TOKEN_EXPIRED`, `FORBI
 
 ### Tests
 
+> **Tests drop and recreate all tables in the database from `DATABASE_URL`.** Never run them against your real database. Create a separate one (`CREATE DATABASE book_my_service_test;`) and run `DATABASE_URL=postgresql+psycopg://<user>:<password>@localhost:5432/book_my_service_test pytest` from `backend/`.
+
 The tests run against `DATABASE_URL` and **drop and recreate all tables**, so point it at a throwaway database, not one with data you want to keep. Then from `backend/`:
 
 ```bash
