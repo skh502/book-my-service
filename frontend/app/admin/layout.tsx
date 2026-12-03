@@ -1,10 +1,9 @@
-'use client';
-
 import type { ReactNode } from 'react';
 
-import ProtectedRoute from '@/components/ProtectedRoute';
+import AdminGuard from '@/components/admin/AdminGuard';
 
-// Guards every page under /admin/*
+export const instant = false;
+
 export default function AdminLayout({ children }: { children: ReactNode }) {
-  return <ProtectedRoute roles={['ADMIN']}>{children}</ProtectedRoute>;
+  return <AdminGuard>{children}</AdminGuard>;
 }

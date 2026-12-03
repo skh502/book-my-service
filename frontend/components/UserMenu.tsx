@@ -23,6 +23,7 @@ export function navLinks(user: User): NavLink[] {
       { href: '/admin', label: 'Dashboard', exact: true },
       { href: '/admin/services', label: 'Services' },
       { href: '/admin/bookings', label: 'Bookings' },
+      { href: '/admin/users', label: 'Users' },
     ];
   }
   return [
@@ -75,10 +76,6 @@ function Chevron({ open }: { open: boolean }) {
   );
 }
 
-/**
- * Pill with the user's name that opens a dropdown with their details and Logout.
- * On small screens the page links live in the dropdown too (the navbar hides them).
- */
 export default function UserMenu({ user }: { user: User }) {
   const { logout } = useAuth();
   const pathname = usePathname();
