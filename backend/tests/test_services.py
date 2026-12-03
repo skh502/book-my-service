@@ -494,3 +494,37 @@ def test_customer_cannot_delete(client, db, customer_auth, catalog):
 
 def test_delete_without_token(client, catalog):
     assert client.delete(f"{API}/{catalog['ac'].id}").status_code == 401
+
+
+def test_new_category_gets_a_capital_first_letter(client, admin_auth):
+    res = client.post(
+        API, json={**VALID, "category": "  garden   care "}, headers=admin_auth
+    )
+    assert res.status_code == 201
+    assert res.json()["data"]["category"] == "Garden care"
+
+
+def test_category_reuses_existing_spelling(client, admin_auth, db):
+    make_service(db, "Existing", category="Home Repair")
+    res = client.post(
+        API,
+        json={**VALID, "name": "Another", "category": "home repair"},
+        headers=admin_auth,
+    )
+    assert res.json()["data"]["category"] == "Home Repair"
+    res = client.get("/api/v1/services/categories", headers=admin_auth)
+    assert res.json()["data"].count("Home Repair") == 1
+
+
+def test_update_category_is_normalized(client, admin_auth, db):
+    service = make_service(db, "Solo", category="Repair")
+    res = client.patch(
+        f"{API}/{service.id}", json={"category": "plumbing"}, headers=admin_auth
+    )
+    assert res.json()["data"]["category"] == "Plumbing"
+
+
+def test_search_matches_category(client, customer_auth, db):
+    make_service(db, "Thing One", category="Gardening")
+    res = client.get(API, params={"search": "garden"})
+    assert names(res) == ["Thing One"]

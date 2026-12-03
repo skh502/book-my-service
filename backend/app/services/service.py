@@ -39,9 +39,12 @@ def build_list_query(filters: ServiceFilters, is_admin: bool) -> tuple[Select, S
         conditions.append(
             Service.name.ilike(pattern, escape="\\")
             | Service.description.ilike(pattern, escape="\\")
+            | Service.category.ilike(pattern, escape="\\")
         )
     if filters.category:
-        conditions.append(func.lower(Service.category) == filters.category.lower())
+        conditions.append(
+            func.lower(Service.category) == " ".join(filters.category.split()).lower()
+        )
     if filters.min_price is not None:
         conditions.append(Service.price >= filters.min_price)
     if filters.max_price is not None:
@@ -89,6 +92,23 @@ def get_service(db: Session, service_id: int, user: User) -> Service:
     return service
 
 
+def _clean_category(db: Session, category: str, exclude_id: int | None = None) -> str:
+    """One spelling per category, whatever case the admin typed.
+
+    Reuses the spelling already stored (matched ignoring case), otherwise
+    capitalises the first letter.
+    """
+    category = " ".join(category.split())
+    query = select(Service.category).where(
+        func.lower(Service.category) == category.lower()
+    )
+    if exclude_id is not None:
+        # Renaming the only service of a category must be able to change its case
+        query = query.where(Service.id != exclude_id)
+    existing = db.scalar(query.order_by(Service.id).limit(1))
+    return existing or category[:1].upper() + category[1:]
+
+
 def _name_taken(db: Session, name: str, exclude_id: int | None = None) -> bool:
     query = select(Service.id).where(func.lower(Service.name) == name.lower())
     if exclude_id is not None:
@@ -114,7 +134,9 @@ def _commit(db: Session) -> None:
 def create_service(db: Session, data: ServiceCreate, admin: User) -> Service:
     if _name_taken(db, data.name):
         raise _duplicate_error()
-    service = Service(**data.model_dump())
+    values = data.model_dump()
+    values["category"] = _clean_category(db, values["category"])
+    service = Service(**values)
     db.add(service)
     _commit(db)
     db.refresh(service)
@@ -129,6 +151,8 @@ def update_service(
     changes = data.model_dump(exclude_unset=True)
     if "name" in changes and _name_taken(db, changes["name"], service.id):
         raise _duplicate_error()
+    if "category" in changes:
+        changes["category"] = _clean_category(db, changes["category"], service.id)
     for field, value in changes.items():
         setattr(service, field, value)
     service.updated_at = func.now()
