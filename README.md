@@ -223,6 +223,10 @@ The app runs at http://localhost:3000.
 
 Tables are created by Alembic migrations (see step 4).
 
+### ER diagram
+
+![ER diagram](docs/bms-dbdiagram.png)
+
 ### Tables
 
 - **users**: `id`, `name`, `email` (unique), `hashed_password`, `role` (`CUSTOMER` or `ADMIN`), `is_active`, timestamps.
