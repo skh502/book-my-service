@@ -8,7 +8,7 @@ from app.routers import api_router
 
 setup_logging()
 
-app = FastAPI(title="My Project API", version="1.0.0")
+app = FastAPI(title="Book My Service API", version="1.0.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -24,7 +24,7 @@ app.include_router(api_router)
 
 @app.get("/")
 def root():
-    return {"message": "Hello from FastAPI!"}
+    return {"message": "Book My Service API is running"}
 
 
 @app.get("/health")
